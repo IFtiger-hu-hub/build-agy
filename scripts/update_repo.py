@@ -166,7 +166,7 @@ def generate_rpm_repo(release_tag: str):
     log("=== Generating RPM Repository ===")
     user, repo = get_repo_info()
     
-    arches = ["x86_64", "aarch64"]
+    arches = ["x86_64"]
     rpm_dir = DIST_DIR / "rpm"
     rpm_files = list(rpm_dir.glob("*.rpm"))
     if not rpm_files:

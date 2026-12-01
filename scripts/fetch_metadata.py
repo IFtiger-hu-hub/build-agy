@@ -7,6 +7,7 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 from bs4 import BeautifulSoup
@@ -24,10 +25,25 @@ def fetch_url(url: str) -> str:
             raw = gzip.decompress(raw)
         return raw.decode("utf-8", errors="replace")
 
-def fetch_json(url: str) -> dict:
+def fetch_json(url: str):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+HUB_RELEASES_URL = "https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/releases"
+IDE_RELEASES_URL = "https://antigravity-ide-auto-updater-974169037036.us-central1.run.app/releases"
+
+def latest_updater_build(url: str):
+    data = fetch_json(url)
+    versions = data if isinstance(data, list) else (data.get("versions") if isinstance(data, dict) else None)
+    if not versions:
+        raise RuntimeError(f"No versions returned from {url}")
+    first = versions[0]
+    version = first.get("version")
+    execution_id = first.get("execution_id")
+    if not version or not execution_id:
+        raise RuntimeError(f"Invalid latest release payload from {url}: {first}")
+    return version, f"{version}-{execution_id}"
 
 def fetch_cli_metadata() -> dict:
     base = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests"
@@ -47,46 +63,24 @@ def fetch_cli_metadata() -> dict:
         }
     }
 
-def fetch_download_page_metadata() -> dict:
-    html = fetch_url("https://antigravity.google/download")
-    
-    def find_first(pattern):
-        matches = re.findall(pattern, html)
-        return matches[0] if matches else None
-
-    # Hub downloads
-    hub_x64 = find_first(r'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^/]+/linux-x64/Antigravity\.tar\.gz')
-    hub_arm = find_first(r'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^/]+/linux-arm/Antigravity\.tar\.gz')
-    
-    # IDE downloads
-    ide_x64 = find_first(r'https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/[^/]+/linux-x64/Antigravity(?:%20|\+)IDE\.tar\.gz')
-    ide_arm = find_first(r'https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/[^/]+/linux-arm/Antigravity(?:%20|\+)IDE\.tar\.gz')
-
-    def parse_version_info(url):
-        if not url:
-            return "unknown", "unknown"
-        m = re.search(r'/(\d+\.\d+\.\d+(?:-\d+)?)/', url)
-        if m:
-            build = m.group(1)
-            ver = build.split('-')[0]
-            return ver, build
-        return "unknown", "unknown"
-
-    hub_ver, hub_build = parse_version_info(hub_x64)
-    ide_ver, ide_build = parse_version_info(ide_x64)
+def fetch_updater_metadata() -> dict:
+    # Official download page HTML stays on the previous build; the live
+    # version chip and hrefs are rewritten from these updater APIs.
+    hub_ver, hub_build = latest_updater_build(HUB_RELEASES_URL)
+    ide_ver, ide_build = latest_updater_build(IDE_RELEASES_URL)
 
     return {
         "hub": {
             "version": hub_ver,
             "build": hub_build,
-            "x86_64": {"url": hub_x64},
-            "aarch64": {"url": hub_arm},
+            "x86_64": {"url": f"https://storage.googleapis.com/antigravity-public/antigravity-hub/{hub_build}/linux-x64/Antigravity.tar.gz"},
+            "aarch64": {"url": f"https://storage.googleapis.com/antigravity-public/antigravity-hub/{hub_build}/linux-arm/Antigravity.tar.gz"},
         },
         "ide": {
             "version": ide_ver,
             "build": ide_build,
-            "x86_64": {"url": ide_x64},
-            "aarch64": {"url": ide_arm},
+            "x86_64": {"url": f"https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/{ide_build}/linux-x64/Antigravity%20IDE.tar.gz"},
+            "aarch64": {"url": f"https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/{ide_build}/linux-arm/Antigravity%20IDE.tar.gz"},
         }
     }
 
@@ -143,8 +137,8 @@ def collect_all_metadata() -> dict:
     print("[*] Querying Antigravity CLI updater API...")
     cli_meta = fetch_cli_metadata()
     
-    print("[*] Scraping Antigravity official download page...")
-    download_meta = fetch_download_page_metadata()
+    print("[*] Querying Antigravity Hub/IDE updater APIs...")
+    download_meta = fetch_updater_metadata()
     
     print("[*] Scraping Antigravity official changelogs...")
     changelogs = fetch_changelogs()

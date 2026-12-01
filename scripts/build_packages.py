@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Antigravity Package Builder
-Builds .deb and .rpm packages for Antigravity components:
+Builds RPM packages for Antigravity components (x86_64 in CI):
 - cli (antigravity-cli, agy)
 - hub (antigravity, antigravity-hub)
 - ide (antigravity-ide, agy-ide)
@@ -263,7 +263,6 @@ def build_cli(meta: dict, arch_key: str):
         "/usr/bin/antigravity-cli",
     ]
 
-    create_deb_package("antigravity-cli", version, deb_arch, staging_dir, desc, provides, depends)
     create_rpm_package("antigravity-cli", version, rpm_arch, staging_dir, desc, provides, changelog_str, files_list)
     return True
 
@@ -338,7 +337,6 @@ def build_hub(meta: dict, arch_key: str):
         "/usr/share/icons/hicolor/512x512/apps/antigravity.png",
     ]
 
-    create_deb_package("antigravity", version, deb_arch, staging_dir, desc, provides, depends, postinst_lines)
     create_rpm_package("antigravity", version, rpm_arch, staging_dir, desc, provides, changelog_str, files_list)
     return True
 
@@ -416,7 +414,6 @@ def build_ide(meta: dict, arch_key: str):
         "/usr/share/icons/hicolor/512x512/apps/antigravity-ide.png",
     ]
 
-    create_deb_package("antigravity-ide", version, deb_arch, staging_dir, desc, provides, depends, postinst_lines)
     create_rpm_package("antigravity-ide", version, rpm_arch, staging_dir, desc, provides, changelog_str, files_list_ide)
     return True
 
