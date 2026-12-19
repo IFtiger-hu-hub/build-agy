@@ -302,12 +302,7 @@ def build_hub(meta: dict, arch_key: str):
     icon_dest = staging_dir / "usr" / "share" / "icons" / "hicolor" / "512x512" / "apps" / "antigravity.png"
     extract_hub_icon(opt_dest, icon_dest)
 
-    # Desktop file
-    apps_dir = staging_dir / "usr" / "share" / "applications"
-    apps_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(TEMPLATES_DIR / "antigravity.desktop", apps_dir / "antigravity.desktop")
-
-    # Symlinks: /usr/bin/antigravity and /usr/bin/agy-hub
+    # Detect official Hub binary name (new versions use antigravity-app)
     hub_bin = next(
         (name for name in ("antigravity-app", "antigravity") if (opt_dest / name).exists()),
         None,
@@ -315,6 +310,19 @@ def build_hub(meta: dict, arch_key: str):
     if not hub_bin:
         raise RuntimeError(f"Hub binary not found in {opt_dest}")
 
+    # Desktop file (align StartupWMClass with official binary/app_id)
+    apps_dir = staging_dir / "usr" / "share" / "applications"
+    apps_dir.mkdir(parents=True, exist_ok=True)
+    desktop_text = (TEMPLATES_DIR / "antigravity.desktop").read_text(encoding="utf-8")
+    desktop_text = re.sub(
+        r"^StartupWMClass=.*$",
+        f"StartupWMClass={hub_bin}",
+        desktop_text,
+        flags=re.MULTILINE,
+    )
+    (apps_dir / "antigravity.desktop").write_text(desktop_text, encoding="utf-8")
+
+    # Symlinks: /usr/bin/antigravity and /usr/bin/agy-hub
     bin_dir = staging_dir / "usr" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     (bin_dir / "antigravity").symlink_to(f"/opt/antigravity/{hub_bin}")
