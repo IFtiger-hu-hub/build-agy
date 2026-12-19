@@ -308,10 +308,17 @@ def build_hub(meta: dict, arch_key: str):
     shutil.copy2(TEMPLATES_DIR / "antigravity.desktop", apps_dir / "antigravity.desktop")
 
     # Symlinks: /usr/bin/antigravity and /usr/bin/agy-hub
+    hub_bin = next(
+        (name for name in ("antigravity-app", "antigravity") if (opt_dest / name).exists()),
+        None,
+    )
+    if not hub_bin:
+        raise RuntimeError(f"Hub binary not found in {opt_dest}")
+
     bin_dir = staging_dir / "usr" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    (bin_dir / "antigravity").symlink_to("/opt/antigravity/antigravity")
-    (bin_dir / "agy-hub").symlink_to("/opt/antigravity/antigravity")
+    (bin_dir / "antigravity").symlink_to(f"/opt/antigravity/{hub_bin}")
+    (bin_dir / "agy-hub").symlink_to(f"/opt/antigravity/{hub_bin}")
 
     # Permissions
     if (opt_dest / "chrome-sandbox").exists():
